@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseResumeBuffer, parseResumeText } from "@/lib/parser";
 import { analyzeResume } from "@/lib/analyzer";
-import { matchJobsForResume, getHiringCompanies } from "@/lib/jobs";
-import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { createResumeForUserRepo, searchJobsRepo } from "@/lib/repositories";
+import { evaluateResumeJobMatch } from "@/lib/matcher";
+import { validateResumeFile } from "@/lib/storage";
+import { ResumeRecord } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
     let rawText = "";
     let filename = "";
+    let fileBuffer: Buffer | null = null;
+    let mimeType = "";
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -18,9 +23,13 @@ export async function POST(req: NextRequest) {
 
       if (file && file.size > 0) {
         filename = file.name;
-        const arrayBuffer = await file.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const parsedDoc = await parseResumeBuffer(buffer, file.type, filename);
+        mimeType = file.type;
+        fileBuffer = Buffer.from(await file.arrayBuffer());
+        const check = validateResumeFile(fileBuffer, filename, mimeType);
+        if (!check.valid) {
+          return NextResponse.json({ error: check.error }, { status: 400 });
+        }
+        const parsedDoc = await parseResumeBuffer(fileBuffer, mimeType, filename);
         rawText = parsedDoc.rawText;
       } else if (textInput) {
         rawText = textInput;
@@ -32,67 +41,79 @@ export async function POST(req: NextRequest) {
 
     if (!rawText || rawText.trim().length < 20) {
       return NextResponse.json(
-        { error: "Please provide a valid resume file (PDF, DOCX) or paste resume text." },
+        { error: "Please provide a valid resume file (PDF, DOC, DOCX) or paste resume text." },
         { status: 400 }
       );
     }
 
-    // 1. Parse structured resume data
     const parsed = parseResumeText(rawText);
-
-    // 2. Perform deep ATS critique & score analysis
     const analysis = analyzeResume(parsed);
+    const user = await getCurrentUser();
 
-    // 3. Match international jobs (USA, Canada, UK, Germany, Worldwide)
-    const jobs = await matchJobsForResume(parsed.skills);
-    const companies = getHiringCompanies(jobs);
-
-    // 4. Save into Database via Prisma
-    let resumeRecord;
-    try {
-      resumeRecord = await prisma.resume.create({
-        data: {
-          candidateName: parsed.name,
-          email: parsed.email,
-          phone: parsed.phone,
-          location: parsed.location,
-          targetRole: parsed.targetRole,
-          rawText: parsed.rawText,
-          analyses: {
-            create: {
-              overallScore: analysis.overallScore,
-              skillsScore: analysis.skillsScore,
-              experienceScore: analysis.experienceScore,
-              educationScore: analysis.educationScore,
-              formattingScore: analysis.formattingScore,
-              extractedSkills: JSON.stringify(analysis.extractedSkills),
-              missingSkills: JSON.stringify(analysis.missingSkills),
-              strengths: JSON.stringify(analysis.strengths),
-              weaknesses: JSON.stringify(analysis.weaknesses),
-              bulletCritique: JSON.stringify(analysis.bulletCritique),
-              educationData: JSON.stringify(parsed.education),
-              experienceData: JSON.stringify(parsed.experience)
-            }
-          }
-        },
-        include: {
-          analyses: true
-        }
+    let savedResume: ResumeRecord | null = null;
+    if (user) {
+      savedResume = await createResumeForUserRepo({
+        userId: user.id,
+        title: filename ? filename.replace(/\.[^.]+$/, "") : `${parsed.targetRole} Resume`,
+        fileName: filename || null,
+        mimeType: mimeType || null,
+        fileBuffer,
+        parsed,
       });
-    } catch (dbErr) {
-      console.warn("Database storage warning (proceeding in-memory):", dbErr);
     }
+
+    const jobsPage = await searchJobsRepo({ page: 1, pageSize: 40, sort: "latest", activeOnly: true });
+
+    const tempResume: ResumeRecord = savedResume || {
+      id: "temp-session",
+      userId: "guest",
+      title: parsed.targetRole,
+      categorySlug: null,
+      fileName: filename || null,
+      mimeType: mimeType || null,
+      fileSizeBytes: null,
+      storageKey: null,
+      isDefault: true,
+      version: 1,
+      candidateName: parsed.name,
+      email: parsed.email,
+      phone: parsed.phone,
+      location: parsed.location,
+      targetRole: parsed.targetRole,
+      rawText: parsed.rawText,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      parsedData: {
+        fullName: parsed.name,
+        email: parsed.email,
+        phone: parsed.phone,
+        location: parsed.location,
+        summary: parsed.summary,
+        totalYearsExp: parsed.totalYearsExp,
+        skills: parsed.skills,
+        technicalSkills: parsed.skills,
+        workExperience: parsed.experience,
+        education: parsed.education,
+        certifications: parsed.certifications,
+        projects: parsed.projects,
+      },
+    };
+
+    const matchedJobs = jobsPage.items
+      .map((job) => ({
+        ...job,
+        matchEvaluation: evaluateResumeJobMatch(tempResume, job),
+      }))
+      .sort((a, b) => b.matchEvaluation.overallScore - a.matchEvaluation.overallScore);
 
     return NextResponse.json({
       success: true,
-      resumeId: resumeRecord?.id || "temp-session-id",
+      resumeId: savedResume?.id || "temp-session-id",
       parsed,
       analysis,
-      jobs,
-      companies
+      jobs: matchedJobs,
     });
   } catch (error: any) {
-    console.error("Error analyzing resume:", error);
     return NextResponse.json(
       { error: error?.message || "An unexpected error occurred while analyzing the resume." },
       { status: 500 }

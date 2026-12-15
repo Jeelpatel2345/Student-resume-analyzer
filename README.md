@@ -1,141 +1,67 @@
-# 🚀 Student Resume Analyzer & Global Job Matcher
+# ResumePulse AI — Canada-Wide Job Intelligence & Application Portal
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748?style=for-the-badge&logo=prisma)](https://www.prisma.io/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](https://opensource.org/licenses/MIT)
-
-An intelligent, full-stack AI Resume Intelligence & Career Opportunity Platform built for students and early-to-mid career software engineers looking to land international tech roles across the **USA 🇺🇸, Canada 🇨🇦, the United Kingdom 🇬🇧, Germany 🇩🇪, and Worldwide Remote**.
+A production-ready, **Canada-only** technology job discovery, AI resume matching, and application tracking platform built with **Next.js 14 (App Router)**, **TypeScript**, **Tailwind CSS**, and **Prisma ORM (PostgreSQL / Neon Serverless)**.
 
 ---
 
-## 🌟 Key Features
+## Key Capabilities
 
-### 1. 🎯 Comprehensive ATS Resume Scoring (0 - 100)
-- **Multi-Format Parsing**: Upload `.pdf`, `.docx`, or raw text with client-side & server-side document extraction (`pdf-parse`, `mammoth`).
-- **4-Dimensional Evaluation**:
-  - **Technical & Soft Skills Match**: Detects keyword gaps against industry standards.
-  - **Work Experience & Quantifiable Impact**: Flags weak verbs and missing numbers/percentages.
-  - **Education & Credentials Completeness**: Validates degrees, honors, and certifications.
-  - **ATS Formatting & Hierarchy**: Ensures parseability by modern screening software (Workday, Greenhouse, Lever).
+1. **Canada-Only Job Discovery Engine**
+   - Covers all **13 Canadian provinces and territories** (`ON`, `BC`, `AB`, `QC`, `MB`, `SK`, `NS`, `NB`, `NL`, `PE`, `YT`, `NT`, `NU`), major & regional Canadian cities, and explicitly Canada-eligible remote postings.
+   - Multi-source connectors with transparent status (`CONNECTED`, `AWAITING_CONFIG`, `RATE_LIMITED`, `UNAVAILABLE`, `ERROR`):
+     - **Government of Canada Job Bank** (respects `robots.txt` `Crawl-delay: 5s`)
+     - **Ashby ATS Public Boards** (`Wealthsimple`, `Cohere`, `1Password`, `Float`, `Hopper`, `KOHO`, `Lightspeed`)
+     - **Greenhouse ATS Public Boards** (`Tailscale`, `Geotab`, `Okta`, `Stripe`, `Instacart`, `GitLab`, `MongoDB`, `Databricks`, `Elastic`, `Coinbase`, `Datadog`, `Anthropic`, `Cloudflare`)
+     - **Lever ATS Public Boards** (`Palantir`)
+     - **Remotive & RemoteOK Public Feeds** (strictly filtered to Canada-eligible remote roles)
+     - **Authorized API Integrations** (`Adzuna Canada`, `Google Jobs Canada via SerpAPI`, `LinkedIn`, `Indeed`) — clearly marked `AWAITING_CONFIG` until keys are added to `.env`.
+   - Canonical deduplication (`dedupeHash`), original publication timestamp preservation (`publishedAt`), CAD salary normalization, and automated expired-job cleanup.
 
-### 2. ⚡ Executive Google X-Y-Z Bullet Point Rewriter
-- Identifies weak, passive resume bullet points and rewrites them into high-conversion impact statements using the Google formula:  
-  > *"Accomplished [X], as measured by [Y], by doing [Z]"*
+2. **Technology Job Categories & Advanced Search**
+   - **6 Core Categories**: AI & Machine Learning, Cybersecurity, Cloud Computing & DevOps, Software Development, Data Engineering & Analytics, Networking & IT (admin CRUD supported).
+   - **Multi-Filter Search**: Multi-select categories, multi-select experience ranges (15 presets + min/max years), accurate Past 24 Hours / 48h / 3d / 7d / 14d / 30d / 90d / Custom date range based on original `publishedAt`, 13 provinces/territories + city + remote Canada, normalized CAD salary filters, employment/workplace types, sponsorship/clearance/education/size/industry filters, Boolean (`AND`/`OR`/`-`) & synonym search, sorting, and server-side pagination.
 
-### 3. 🏢 Real-Time Hiring Companies Showcase
-- Dynamically aggregates tech companies hiring for your exact skill stack in real time.
-- View company profiles, average candidate compatibility scores, verified tech stacks, and direct career application portals.
+3. **Private Multi-Resume Manager & Explainable AI Matching**
+   - Upload multiple `.pdf`, `.doc`, and `.docx` resumes with magic-byte validation and user-scoped private storage.
+   - Review and edit parsed candidate data without modifying original uploaded files.
+   - Explainable `0–100` match scoring across required skills, experience years, education, certifications, and resume recommendation.
 
-### 4. 🌍 International Tech Jobs & Multi-Criteria Filtering
-- Matches your candidate profile directly with curated global roles & real-time public feeds.
-- **Advanced Real-Time Filters**:
-  - **Date Posted**: Past 24 hours, Past week (7 days), Past month (30 days), Any time
-  - **Experience Level**: Entry Level (0-2 yrs / New Grad), Mid Level (2-5 yrs), Senior (5+ yrs), Lead / Staff / Architect
-  - **Workplace Model**: Remote Only, Hybrid, On-site
-  - **Job Type**: Full-time, Part-time, Contract / Freelance, Internship
-  - **Country / Market**: USA, Canada, UK, Germany / EU, Worldwide Remote
-  - **Visa Sponsorship**: Instant toggle for international visa & relocation support
-
-### 5. 📝 Interactive ATS Resume Builder
-- Edit your resume in real time with immediate ATS score recalculation.
-- Export clean, ATS-compliant single-page PDF resumes with one click (`html2canvas` + `jspdf`).
-
-### 6. 🗄️ Full Database Persistence (Prisma ORM)
-- Auto-syncs uploaded resumes, score breakdowns, bullet critiques, and target roles to SQLite out-of-the-box (or PostgreSQL / Supabase for cloud production).
+4. **Application Tracker, Saved Searches & Real Analytics**
+   - Table & Kanban views across all **11 statuses** (`DISCOVERED` through `EXPIRED`), duplicate application detection, timestamped notes, interview/follow-up dates, and CSV export (`/api/applications/export`).
+   - Saved Search alerts, notification center, automated scan endpoint (`/api/cron/scan`), and database-backed market analytics.
 
 ---
 
-## 🛠️ Tech Stack
+## Neon PostgreSQL & Local Setup
 
-- **Framework**: [Next.js 14 (App Router)](https://nextjs.org/)
-- **Frontend**: React 18, TypeScript, Tailwind CSS, Lucide Icons, Canvas Confetti
-- **Document Parsing**: `pdf-parse`, `mammoth`
-- **PDF Export**: `jspdf`, `html2canvas`
-- **Database / ORM**: SQLite / PostgreSQL via [Prisma](https://www.prisma.io/)
-- **Real-Time Job Feeds**: RemoteOK API & Curated Global Tech Catalog
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
----
+2. **Configure `.env`** (see `.env.example`)
+   ```env
+   DATABASE_URL="postgresql://[USER]:[PASSWORD]@[ENDPOINT].neon.tech/neondb?sslmode=require"
+   AUTH_SECRET="your-long-random-session-secret"
+   CRON_SECRET="optional-cron-bearer-secret"
+   ```
+   > **Local Development Fallback**: If `DATABASE_URL` is not yet pointing to a live PostgreSQL instance, the application automatically persists data in `.local-store/db.json` so you can run and test immediately without crashing.
 
-## 📁 Project Structure
+3. **Apply PostgreSQL Migrations to Neon**
+   ```bash
+   npx prisma generate
+   npx prisma migrate deploy
+   ```
 
-```text
-resume-analyzer-platform/
-├── prisma/
-│   └── schema.prisma         # Database schema for Resumes & Analyses
-├── src/
-│   ├── app/
-│   │   ├── page.tsx          # Landing page & quick uploader
-│   │   ├── layout.tsx        # Global layout & font definitions
-│   │   ├── globals.css       # Tailwind base styles
-│   │   ├── analyze/          # ATS Analysis Report & Real-time Job/Company view
-│   │   ├── jobs/             # Advanced Job Discovery Hub & Company Directory
-│   │   ├── builder/          # Interactive ATS Resume Builder & PDF Exporter
-│   │   ├── database/         # Admin / Database management dashboard
-│   │   └── api/
-│   │       ├── analyze/      # Resume parse & score endpoint
-│   │       ├── jobs/         # Filtered real-time jobs & companies endpoint
-│   │       └── resumes/      # Database CRUD endpoint
-│   ├── components/
-│   │   ├── Navbar.tsx        # Global navigation bar
-│   │   ├── ResumeUploader.tsx# Drag-and-drop document uploader
-│   │   ├── ScoreGauge.tsx    # Animated SVG score gauge
-│   │   ├── JobCard.tsx       # Job card with match breakdown & badges
-│   │   └── CompanyCard.tsx   # Real-time hiring company profile card
-│   └── lib/
-│       ├── analyzer.ts       # ATS scoring heuristics & keyword databases
-│       ├── jobs.ts           # Job catalog, RemoteOK parser & company aggregators
-│       ├── parser.ts         # PDF/DOCX multi-format text extractor
-│       ├── prisma.ts         # Prisma client singleton
-│       └── sampleResumes.ts  # Pre-built benchmark resumes
-├── .env.example              # Example environment configuration
-├── package.json
-└── tsconfig.json
-```
+4. **Run Development Server**
+   ```bash
+   npm run dev
+   ```
 
 ---
 
-## ⚡ Quick Start
+## Verification Commands
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/Jeelpatel2345/Student-resume-analyzer.git
-cd Student-resume-analyzer
-```
-
-### 2. Install dependencies
-```bash
-npm install
-```
-
-### 3. Initialize the database
-```bash
-npx prisma generate
-npx prisma db push
-```
-
-### 4. Start the development server
-```bash
-npm run dev
-```
-
-Open https://student-resume-analyzer-steel.vercel.app in your browser.
-
----
-
-## 🌐 Deploy to Production (Vercel)
-
-The easiest way to deploy this platform live is with [Vercel](https://vercel.com/):
-
-1. Push this repository to GitHub.
-2. Go to [Vercel Dashboard](https://vercel.com/) and click **"New Project"**.
-3. Import your GitHub repository `Student-resume-analyzer`.
-4. Add environment variables (see `.env.example`). If using cloud database, set `DATABASE_URL` to your Supabase / Neon PostgreSQL string.
-5. Click **Deploy**.
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- **Type Check**: `npx tsc --noEmit`
+- **Automated Tests (Vitest)**: `npm test`
+- **Production Build**: `npm run build`

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
+import { AuthProvider } from "@/components/AuthProvider";
+import { AppShell } from "@/components/AppShell";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -15,8 +16,9 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "ResumePulse AI | Global ATS Resume Analyzer & Job Matcher",
-  description: "AI-driven ATS Resume Scanner, metric bullet rewriter, and international tech job discovery for USA, Canada, UK, and European roles.",
+  title: "ResumePulse AI | Canada-Wide Job Intelligence & Application Portal",
+  description:
+    "Discover real Canadian technology jobs across all 13 provinces and territories from official ATS feeds & Job Bank Canada, match against multiple resumes, and track applications.",
 };
 
 export default function RootLayout({
@@ -25,12 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-950 text-slate-100 min-h-screen selection:bg-blue-600 selection:text-white`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-50 text-slate-900 min-h-screen selection:bg-blue-600 selection:text-white`}
       >
-        <Navbar />
-        <main>{children}</main>
+        <AuthProvider>
+          <AppShell>{children}</AppShell>
+        </AuthProvider>
       </body>
     </html>
   );

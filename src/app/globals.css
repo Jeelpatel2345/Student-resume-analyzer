@@ -3,17 +3,17 @@
 @tailwind utilities;
 
 :root {
-  --background: #020617;
-  --foreground: #f8fafc;
+  --background: #f8fafc;
+  --foreground: #0f172a;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
   overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Hide scrollbar for clean mobile tabs & chips */
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
@@ -22,25 +22,23 @@ body {
   scrollbar-width: none;
 }
 
-/* Custom modern scrollbar for desktop */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #020617;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #cbd5e1;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #94a3b8;
 }
 
-/* Print styling for PDF generation */
 @media print {
-  header, nav, footer, button, .no-print {
+  header, aside, nav, footer, button, .no-print {
     display: none !important;
   }
   body {

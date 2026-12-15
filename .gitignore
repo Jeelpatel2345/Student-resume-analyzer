@@ -21,6 +21,8 @@
 *.db-journal
 prisma/*.db
 prisma/*.db-journal
+/.local-store
+/.private-storage
 
 # misc
 .DS_Store

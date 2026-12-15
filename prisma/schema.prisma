@@ -7,18 +7,169 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum WorkplaceType {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  PERMANENT
+  INTERNSHIP
+  TEMPORARY
+  FREELANCE
+}
+
+enum ApplicationStatus {
+  DISCOVERED
+  INTERESTED
+  SHORTLISTED
+  READY_TO_APPLY
+  APPLIED
+  ASSESSMENT
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum ConnectorStatus {
+  CONNECTED
+  AWAITING_CONFIG
+  RATE_LIMITED
+  UNAVAILABLE
+  ERROR
+}
+
+model User {
+  id            String           @id @default(uuid())
+  email         String           @unique
+  passwordHash  String
+  name          String
+  role          UserRole         @default(USER)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  profile       UserProfile?
+  preferences   UserPreference?
+  sessions      Session[]
+  resumes       Resume[]
+  savedJobs     SavedJob[]
+  jobMatches    JobMatch[]
+  applications  Application[]
+  savedSearches SavedSearch[]
+  searchHistory SearchHistory[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model UserProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline            String?
+  phone               String?
+  city                String?
+  provinceCode        String?
+  workAuthorization   String?
+  yearsExperience     Int?
+  linkedinUrl         String?
+  githubUrl           String?
+  portfolioUrl        String?
+  updatedAt           DateTime @updatedAt
+
+  @@map("user_profiles")
+}
+
+model UserPreference {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredProvinces    String   @default("[]") // JSON string array
+  preferredCategories   String   @default("[]") // JSON string array
+  preferredWorkTypes    String   @default("[]")
+  minSalaryCad          Int?
+  emailAlerts           Boolean  @default(false)
+  scanDigestFrequency   String   @default("daily")
+  updatedAt             DateTime @updatedAt
+
+  @@map("user_preferences")
+}
+
 model Resume {
-  id              String           @id @default(uuid())
-  candidateName   String?
-  email           String?
-  phone           String?
-  location        String?
-  targetRole      String?
-  rawText         String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  analyses        AnalysisResult[]
-  savedJobs       SavedJob[]
+  id                String            @id @default(uuid())
+  userId            String?
+  user              User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String            @default("My Resume")
+  categorySlug      String?           // e.g. cybersecurity, ai-ml, software-dev
+  fileName          String?
+  mimeType          String?
+  fileSizeBytes     Int?
+  storageKey        String?
+  fileBytes         Bytes?
+  isDefault         Boolean           @default(false)
+  version           Int               @default(1)
+  candidateName     String?
+  email             String?
+  phone             String?
+  location          String?
+  targetRole        String?
+  rawText           String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  parsedData        ResumeParsedData?
+  analyses          AnalysisResult[]
+  savedJobs         SavedJob[]
+  jobMatches        JobMatch[]
+  applications      Application[]
+
+  @@index([userId, isDefault])
+  @@map("resumes")
+}
+
+model ResumeParsedData {
+  id                  String   @id @default(uuid())
+  resumeId            String   @unique
+  resume              Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  fullName            String?
+  email               String?
+  phone               String?
+  location            String?
+  summary             String?
+  totalYearsExp       Float?
+  skills              String   @default("[]") // JSON array
+  technicalSkills     String   @default("[]") // JSON array
+  workExperience      String   @default("[]") // JSON array
+  education           String   @default("[]") // JSON array
+  certifications      String   @default("[]") // JSON array
+  projects            String   @default("[]") // JSON array
+  updatedAt           DateTime @updatedAt
+
+  @@map("resume_parsed_data")
 }
 
 model AnalysisResult {
@@ -30,29 +181,399 @@ model AnalysisResult {
   experienceScore Int
   educationScore  Int
   formattingScore Int
-  extractedSkills String   // JSON array of strings
-  missingSkills   String   // JSON array of strings
-  strengths       String   // JSON array of strings
-  weaknesses      String   // JSON array of strings
-  bulletCritique  String   // JSON array of { original: string, improved: string, reason: string }
-  educationData   String   // JSON array of { institution: string, degree: string, year: string }
-  experienceData  String   // JSON array of { company: string, role: string, duration: string, bullets: string[] }
+  extractedSkills String
+  missingSkills   String
+  strengths       String
+  weaknesses      String
+  bulletCritique  String
+  educationData   String
+  experienceData  String
   createdAt       DateTime @default(now())
+
+  @@index([resumeId])
+  @@map("analysis_results")
+}
+
+model Company {
+  id              String            @id @default(uuid())
+  name            String
+  slug            String            @unique
+  website         String?
+  careersUrl      String?
+  logoUrl         String?
+  industry        String?
+  sector          String?           // e.g. Canadian Tech, Bank/Finance, Cybersecurity, Public Sector
+  companySize     String?
+  headquarters    String?
+  provinceCode    String?
+  atsProvider     String?           // greenhouse, lever, ashby, workday, jobbank, etc.
+  atsSlug         String?
+  sourceStatus    ConnectorStatus   @default(CONNECTED)
+  lastScannedAt   DateTime?
+  activeJobsCount Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  locations       CompanyLocation[]
+  jobs            Job[]
+
+  @@index([provinceCode, industry])
+  @@index([atsProvider])
+  @@map("companies")
+}
+
+model CompanyLocation {
+  id           String  @id @default(uuid())
+  companyId    String
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  city         String
+  provinceCode String
+  provinceName String
+  country      String  @default("Canada")
+  isPrimary    Boolean @default(false)
+
+  @@unique([companyId, city, provinceCode])
+  @@index([provinceCode, city])
+  @@map("company_locations")
+}
+
+model JobSource {
+  id          String            @id @default(uuid())
+  name        String            @unique
+  slug        String            @unique
+  category    String            // government, job_board, ats_feed, remote_feed
+  baseUrl     String
+  robotsUrl   String?
+  crawlDelayS Int               @default(2)
+  status      ConnectorStatus   @default(CONNECTED)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  connectors  SourceConnector[]
+  jobs        Job[]
+
+  @@map("job_sources")
+}
+
+model SourceConnector {
+  id            String          @id @default(uuid())
+  sourceId      String
+  source        JobSource       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  name          String          @unique
+  providerKey   String          // greenhouse, ashby, lever, jobbank, remotive, remoteok, adzuna, serpapi
+  boardSlug     String?
+  endpointUrl   String?
+  requiresKey   Boolean         @default(false)
+  envKeyName    String?
+  status        ConnectorStatus @default(CONNECTED)
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  jobsRetrieved Int             @default(0)
+  isEnabled     Boolean         @default(true)
+  scanLogs      ScanLog[]
+
+  @@index([providerKey, status])
+  @@map("source_connectors")
+}
+
+model JobCategory {
+  id          String               @id @default(uuid())
+  name        String
+  slug        String               @unique
+  description String?
+  sortOrder   Int                  @default(0)
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  keywords    JobCategoryKeyword[]
+  jobs        Job[]
+
+  @@map("job_categories")
+}
+
+model JobCategoryKeyword {
+  id         String      @id @default(uuid())
+  categoryId String
+  category   JobCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  keyword    String
+  isTitle    Boolean     @default(true)
+
+  @@unique([categoryId, keyword])
+  @@index([keyword])
+  @@map("job_category_keywords")
+}
+
+model Job {
+  id                   String           @id @default(uuid())
+  externalId           String?
+  dedupeHash           String           @unique
+  sourceId             String?
+  source               JobSource?       @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceName           String
+  companyId            String?
+  companyRef           Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyName          String
+  companyLogo          String?
+  categoryId           String?
+  categoryRef          JobCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categorySlug         String
+  title                String
+  normalizedTitle      String
+  locationRaw          String
+  city                 String?
+  provinceCode         String?
+  provinceName         String?
+  country              String           @default("Canada")
+  isRemoteCanada       Boolean          @default(false)
+  remoteScope          String?          // "Canada-wide", "Ontario-only", "North America", etc.
+  workplaceType        WorkplaceType    @default(HYBRID)
+  employmentType       EmploymentType   @default(FULL_TIME)
+  experienceLevel      String           @default("Mid Level")
+  experienceMinYears   Int?
+  experienceMaxYears   Int?
+  experienceBuckets    String           @default("[]") // JSON array e.g. ["2-3 years", "3-4 years"]
+  salaryOriginal       String?
+  salaryCurrency       String?          @default("CAD")
+  salaryPeriod         String           @default("not_disclosed") // annual, monthly, hourly, not_disclosed
+  salaryMinCad         Int?
+  salaryMaxCad         Int?
+  description          String
+  responsibilities     String           @default("[]")
+  workAuthorization    String?
+  sponsorshipAvailable Boolean          @default(false)
+  clearanceRequired    String?
+  educationRequired    String?
+  easyApply            Boolean          @default(false)
+  directApply          Boolean          @default(true)
+  applyUrl             String
+  publishedAt          DateTime
+  discoveredAt         DateTime         @default(now())
+  lastVerifiedAt       DateTime         @default(now())
+  applicationDeadline  DateTime?
+  isActive             Boolean          @default(true)
+  skills               JobSkill[]
+  requirements         JobRequirement[]
+  savedJobs            SavedJob[]
+  matches              JobMatch[]
+  applications         Application[]
+
+  @@index([publishedAt])
+  @@index([provinceCode, city])
+  @@index([categorySlug, isActive])
+  @@index([workplaceType, employmentType])
+  @@index([salaryMinCad, salaryMaxCad])
+  @@index([companyName])
+  @@map("jobs")
+}
+
+model JobSkill {
+  id         String  @id @default(uuid())
+  jobId      String
+  job        Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill      String
+  isRequired Boolean @default(true)
+
+  @@unique([jobId, skill])
+  @@index([skill])
+  @@map("job_skills")
+}
+
+model JobRequirement {
+  id          String  @id @default(uuid())
+  jobId       String
+  job         Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  requirement String
+  isPreferred Boolean @default(false)
+
+  @@index([jobId])
+  @@map("job_requirements")
 }
 
 model SavedJob {
   id            String   @id @default(uuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId         String?
+  job           Job?     @relation(fields: [jobId], references: [id], onDelete: Cascade)
   resumeId      String?
-  resume        Resume?  @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  resume        Resume?  @relation(fields: [resumeId], references: [id], onDelete: SetNull)
   title         String
   company       String
   location      String
-  country       String
+  provinceCode  String?
+  country       String   @default("Canada")
   salary        String?
   applyUrl      String
-  matchScore    Int
-  matchedSkills String   // JSON array
+  matchScore    Int      @default(0)
+  matchedSkills String   @default("[]")
   source        String
-  isSaved       Boolean  @default(false)
+  isSaved       Boolean  @default(true)
+  isHidden      Boolean  @default(false)
+  isInterested  Boolean  @default(false)
   createdAt     DateTime @default(now())
+
+  @@unique([userId, jobId])
+  @@index([userId, isSaved])
+  @@map("saved_jobs")
+}
+
+model JobMatch {
+  id               String   @id @default(uuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeId         String
+  resume           Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  jobId            String
+  job              Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  overallScore     Int
+  matchingSkills   String   @default("[]")
+  missingSkills    String   @default("[]")
+  experienceMatch  String
+  educationMatch   String
+  explanation      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([resumeId, jobId])
+  @@index([userId, overallScore])
+  @@map("job_matches")
+}
+
+model Application {
+  id                  String            @id @default(uuid())
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId               String?
+  job                 Job?              @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  resumeId            String?
+  resume              Resume?           @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  company             String
+  jobTitle            String
+  location            String
+  provinceCode        String?
+  jobUrl              String
+  originalSource      String
+  dateDiscovered      DateTime          @default(now())
+  applicationDate     DateTime?
+  status              ApplicationStatus @default(DISCOVERED)
+  contactInfo         String?
+  followUpDate        DateTime?
+  interviewDate       DateTime?
+  salary              String?
+  workAuthorization   String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  notes               ApplicationNote[]
+
+  @@index([userId, status])
+  @@index([userId, company, jobTitle])
+  @@map("applications")
+}
+
+model ApplicationNote {
+  id            String      @id @default(uuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  content       String
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId])
+  @@map("application_notes")
+}
+
+model SavedSearch {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  query           String?
+  filtersJson     String    // JSON object of filter parameters
+  alertsEnabled   Boolean   @default(true)
+  lastMatchedAt   DateTime?
+  newMatchesCount Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("saved_searches")
+}
+
+model SearchHistory {
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query       String?
+  filtersJson String
+  resultCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("search_history")
+}
+
+model ScanRun {
+  id             String    @id @default(uuid())
+  trigger        String    @default("manual") // manual, cron, seed
+  status         String    @default("running") // running, completed, partial, failed
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  nextScheduledAt DateTime?
+  totalRetrieved Int       @default(0)
+  newJobs        Int       @default(0)
+  updatedJobs    Int       @default(0)
+  duplicates     Int       @default(0)
+  expiredJobs    Int       @default(0)
+  failedSources  Int       @default(0)
+  logs           ScanLog[]
+
+  @@index([startedAt])
+  @@map("scan_runs")
+}
+
+model ScanLog {
+  id            String           @id @default(uuid())
+  scanRunId     String
+  scanRun       ScanRun          @relation(fields: [scanRunId], references: [id], onDelete: Cascade)
+  connectorId   String?
+  connector     SourceConnector? @relation(fields: [connectorId], references: [id], onDelete: SetNull)
+  sourceName    String
+  status        String           // success, skipped, error
+  retrieved     Int              @default(0)
+  inserted      Int              @default(0)
+  duplicates    Int              @default(0)
+  durationMs    Int              @default(0)
+  message       String?
+  createdAt     DateTime         @default(now())
+
+  @@index([scanRunId])
+  @@map("scan_logs")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
 }
