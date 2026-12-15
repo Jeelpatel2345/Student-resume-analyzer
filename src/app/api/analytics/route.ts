@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getDashboardAnalyticsRepo } from "@/lib/repositories";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   try {

@@ -310,80 +310,94 @@ async function persistScannedJobs(
   if (await isPostgresAvailable()) {
     await ensurePostgresSeeded();
 
+    const [allCompanies, allCategories, existingRows] = await Promise.all([
+      prisma.company.findMany({ select: { id: true, name: true } }),
+      prisma.jobCategory.findMany({ select: { id: true, slug: true } }),
+      prisma.job.findMany({
+        where: { dedupeHash: { in: jobs.map((j) => j.dedupeHash) } },
+        select: { id: true, dedupeHash: true },
+      }),
+    ]);
+
+    const companyByName = new Map(allCompanies.map((c) => [c.name.toLowerCase(), c.id]));
+    const categoryBySlug = new Map(allCategories.map((c) => [c.slug, c.id]));
+    const existingByHash = new Map(existingRows.map((r) => [r.dedupeHash, r.id]));
+
+    const existingIds: string[] = [];
+    const newJobRows: any[] = [];
+    const newSkillRows: Array<{ jobId: string; skill: string; isRequired: boolean }> = [];
+
     for (const j of jobs) {
-      const existing = await prisma.job.findUnique({ where: { dedupeHash: j.dedupeHash } });
-      if (existing) {
+      const existingId = existingByHash.get(j.dedupeHash);
+      if (existingId) {
         dupesCount += 1;
         updatedCount += 1;
-        await prisma.job.update({
-          where: { id: existing.id },
-          data: {
-            lastVerifiedAt: now,
-            isActive: true,
-            salaryOriginal: j.salaryOriginal ?? existing.salaryOriginal,
-            salaryMinCad: j.salaryMinCad ?? existing.salaryMinCad,
-            salaryMaxCad: j.salaryMaxCad ?? existing.salaryMaxCad,
-            description: j.description.length > existing.description.length ? j.description : existing.description,
-          },
-        });
+        existingIds.push(existingId);
       } else {
         newCount += 1;
-        const company = await prisma.company.findFirst({
-          where: { name: { equals: j.companyName, mode: "insensitive" } },
+        newJobRows.push({
+          id: j.id,
+          externalId: j.externalId,
+          dedupeHash: j.dedupeHash,
+          sourceName: j.sourceName,
+          companyId: companyByName.get(j.companyName.toLowerCase()) || null,
+          companyName: j.companyName,
+          companyLogo: j.companyLogo,
+          categoryId: categoryBySlug.get(j.categorySlug) || null,
+          categorySlug: j.categorySlug,
+          title: j.title,
+          normalizedTitle: j.normalizedTitle,
+          locationRaw: j.locationRaw,
+          city: j.city,
+          provinceCode: j.provinceCode,
+          provinceName: j.provinceName,
+          country: "Canada",
+          isRemoteCanada: j.isRemoteCanada,
+          remoteScope: j.remoteScope,
+          workplaceType: j.workplaceType,
+          employmentType: j.employmentType,
+          experienceLevel: j.experienceLevel,
+          experienceMinYears: j.experienceMinYears,
+          experienceMaxYears: j.experienceMaxYears,
+          experienceBuckets: JSON.stringify(j.experienceBuckets),
+          salaryOriginal: j.salaryOriginal,
+          salaryCurrency: j.salaryCurrency,
+          salaryPeriod: j.salaryPeriod,
+          salaryMinCad: j.salaryMinCad,
+          salaryMaxCad: j.salaryMaxCad,
+          description: j.description,
+          responsibilities: JSON.stringify(j.responsibilities),
+          workAuthorization: j.workAuthorization,
+          sponsorshipAvailable: j.sponsorshipAvailable,
+          clearanceRequired: j.clearanceRequired,
+          educationRequired: j.educationRequired,
+          easyApply: j.easyApply,
+          directApply: j.directApply,
+          applyUrl: j.applyUrl,
+          publishedAt: new Date(j.publishedAt),
+          discoveredAt: now,
+          lastVerifiedAt: now,
+          applicationDeadline: j.applicationDeadline ? new Date(j.applicationDeadline) : null,
+          isActive: true,
         });
-        const cat = await prisma.jobCategory.findUnique({ where: { slug: j.categorySlug } });
-
-        await prisma.job.create({
-          data: {
-            id: j.id,
-            externalId: j.externalId,
-            dedupeHash: j.dedupeHash,
-            sourceName: j.sourceName,
-            companyId: company?.id || null,
-            companyName: j.companyName,
-            companyLogo: j.companyLogo,
-            categoryId: cat?.id || null,
-            categorySlug: j.categorySlug,
-            title: j.title,
-            normalizedTitle: j.normalizedTitle,
-            locationRaw: j.locationRaw,
-            city: j.city,
-            provinceCode: j.provinceCode,
-            provinceName: j.provinceName,
-            country: "Canada",
-            isRemoteCanada: j.isRemoteCanada,
-            remoteScope: j.remoteScope,
-            workplaceType: j.workplaceType,
-            employmentType: j.employmentType,
-            experienceLevel: j.experienceLevel,
-            experienceMinYears: j.experienceMinYears,
-            experienceMaxYears: j.experienceMaxYears,
-            experienceBuckets: JSON.stringify(j.experienceBuckets),
-            salaryOriginal: j.salaryOriginal,
-            salaryCurrency: j.salaryCurrency,
-            salaryPeriod: j.salaryPeriod,
-            salaryMinCad: j.salaryMinCad,
-            salaryMaxCad: j.salaryMaxCad,
-            description: j.description,
-            responsibilities: JSON.stringify(j.responsibilities),
-            workAuthorization: j.workAuthorization,
-            sponsorshipAvailable: j.sponsorshipAvailable,
-            clearanceRequired: j.clearanceRequired,
-            educationRequired: j.educationRequired,
-            easyApply: j.easyApply,
-            directApply: j.directApply,
-            applyUrl: j.applyUrl,
-            publishedAt: new Date(j.publishedAt),
-            discoveredAt: now,
-            lastVerifiedAt: now,
-            applicationDeadline: j.applicationDeadline ? new Date(j.applicationDeadline) : null,
-            isActive: true,
-            skills: {
-              create: j.requiredSkills.map((sk) => ({ skill: sk, isRequired: true })),
-            },
-          },
-        });
+        for (const sk of j.requiredSkills) {
+          newSkillRows.push({ jobId: j.id, skill: sk, isRequired: true });
+        }
       }
+    }
+
+    if (existingIds.length > 0) {
+      await prisma.job.updateMany({
+        where: { id: { in: existingIds } },
+        data: { lastVerifiedAt: now, isActive: true },
+      });
+    }
+
+    if (newJobRows.length > 0) {
+      await prisma.job.createMany({ data: newJobRows, skipDuplicates: true });
+    }
+    if (newSkillRows.length > 0) {
+      await prisma.jobSkill.createMany({ data: newSkillRows, skipDuplicates: true });
     }
 
     // Expire jobs past applicationDeadline or not verified in 14+ days
@@ -406,14 +420,16 @@ async function persistScannedJobs(
       where: { isActive: true, companyId: { not: null } },
       _count: { id: true },
     });
-    for (const c of counts) {
-      if (c.companyId) {
-        await prisma.company.update({
-          where: { id: c.companyId },
-          data: { activeJobsCount: c._count.id, lastScannedAt: now },
-        });
-      }
-    }
+    await Promise.all(
+      counts
+        .filter((c) => c.companyId)
+        .map((c) =>
+          prisma.company.update({
+            where: { id: c.companyId! },
+            data: { activeJobsCount: c._count.id, lastScannedAt: now },
+          })
+        )
+    );
 
     return { newCount, updatedCount, dupesCount, expiredCount };
   }

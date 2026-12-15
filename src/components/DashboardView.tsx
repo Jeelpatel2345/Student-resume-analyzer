@@ -57,13 +57,21 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
 
   const loadAnalytics = async () => {
     setLoading(true);
+    setLoadErr(null);
     try {
       const res = await fetch("/api/analytics?days=30", { cache: "no-store" });
       const json = await res.json();
-      if (json.success) setData(json);
+      if (json.success) {
+        setData(json);
+      } else {
+        setLoadErr(json.error || `Failed to load dashboard metrics (HTTP ${res.status})`);
+      }
+    } catch (e: any) {
+      setLoadErr(e?.message || "Failed to connect to dashboard API.");
     } finally {
       setLoading(false);
     }
@@ -152,6 +160,12 @@ export function DashboardView() {
       {scanMsg && (
         <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm text-blue-800">
           {scanMsg}
+        </div>
+      )}
+
+      {loadErr && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-800">
+          <strong>Database / Sync Notice:</strong> {loadErr}
         </div>
       )}
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runCanadaJobScan } from "@/lib/scanner";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;

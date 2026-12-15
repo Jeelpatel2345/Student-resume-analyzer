@@ -11,6 +11,7 @@ import { EmploymentTypeValue, JobSearchParams, WorkplaceTypeValue } from "@/lib/
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function parseCsvParam(val: string | null): string[] {
   if (!val) return [];

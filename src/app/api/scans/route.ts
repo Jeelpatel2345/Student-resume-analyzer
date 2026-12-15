@@ -5,6 +5,7 @@ import { runCanadaJobScan } from "@/lib/scanner";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   const data = await getScanStatusAndConnectorsRepo();

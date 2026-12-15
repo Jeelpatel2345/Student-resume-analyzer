@@ -82,14 +82,14 @@ export async function ensureJobsBootstrapped(): Promise<void> {
     await ensurePostgresSeeded();
     const count = await prisma.job.count();
     if (count === 0) {
-      await runCanadaJobScan("bootstrap", { includeJobBank: false, maxBoards: 10 });
+      await runCanadaJobScan("bootstrap", { includeJobBank: false, maxBoards: 6 });
     }
     return;
   }
 
   const db = loadLocalDb();
   if (db.jobs.length === 0) {
-    await runCanadaJobScan("bootstrap", { includeJobBank: false, maxBoards: 10 });
+    await runCanadaJobScan("bootstrap", { includeJobBank: false, maxBoards: 6 });
   }
 }
 
